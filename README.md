@@ -108,7 +108,7 @@ The EXE stores its settings in `%LOCALAPPDATA%\LTE Monitor\settings.json`. A loc
 
 - `CI` runs unit tests, Python bytecode compilation, and JavaScript syntax validation on pushes and pull requests using multiple Python versions.
 - `Windows EXE` runs on every push, manually, and for tags matching `v*`. It tests the project, builds the one-file Windows executable, and uploads it as a workflow artifact.
-- For a version tag such as `v1.8.0`, the workflow also creates or updates the matching GitHub Release and attaches `LTE-Monitor.exe`.
+- A push to the default branch or a manual run reads `APP_VERSION` from `app.py`, creates or updates the matching release (for example `v1.8.0`), and attaches `LTE-Monitor.exe`. A pushed `v*` tag uses the tag name instead.
 - Dependabot checks GitHub Actions dependencies weekly.
 
 Example release:

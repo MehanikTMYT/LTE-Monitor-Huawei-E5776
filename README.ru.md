@@ -108,7 +108,7 @@ EXE хранит настройки в `%LOCALAPPDATA%\LTE Monitor\settings.json
 
 - `CI` запускает unit-тесты, компиляцию Python и проверку синтаксиса JavaScript при push и pull request на нескольких версиях Python.
 - `Windows EXE` запускается при каждом push, вручную и для тегов `v*`, тестирует проект, собирает однофайловый Windows EXE и публикует его как workflow artifact.
-- Для тега версии, например `v1.8.0`, workflow также создаёт или обновляет соответствующий GitHub Release и прикрепляет `LTE-Monitor.exe`.
+- При push в ветку по умолчанию или ручном запуске workflow читает `APP_VERSION` из `app.py`, создаёт либо обновляет соответствующий Release (например, `v1.8.0`) и прикрепляет `LTE-Monitor.exe`. При push тега `v*` используется имя тега.
 - Dependabot еженедельно проверяет обновления GitHub Actions.
 
 Пример выпуска:
