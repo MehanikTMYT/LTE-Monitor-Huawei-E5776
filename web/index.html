@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080c14">
+  <title>LTE Monitor</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="ambient ambient-a"></div>
+  <div class="ambient ambient-b"></div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div>
+          <div class="brand-title">LTE Monitor</div>
+          <div class="brand-subtitle">Huawei E5776 · локальная панель</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="liveBadge" class="live-badge waiting">
+          <span class="live-dot"></span>
+          <span id="liveBadgeText">Подключение</span>
+        </div>
+        <button id="pauseButton" class="button ghost" type="button" title="Приостановить обновление">
+          <span id="pauseIcon">Ⅱ</span>
+          <span id="pauseText">Пауза</span>
+        </button>
+        <button id="refreshButton" class="button icon-button" type="button" title="Обновить сейчас" aria-label="Обновить сейчас">↻</button>
+        <a class="button icon-button" href="/api/export.csv" title="Экспортировать историю в CSV" aria-label="Экспортировать CSV">⇩</a>
+        <button id="layoutButton" class="button icon-button" type="button" title="Изменить расположение панелей" aria-label="Изменить расположение панелей" aria-pressed="false">⠿</button>
+        <button id="settingsButton" class="button icon-button" type="button" title="Настройки" aria-label="Настройки">⚙</button>
+        <button id="exitButton" class="button icon-button danger-button" type="button" title="Полностью завершить LTE Monitor" aria-label="Завершить LTE Monitor">⏻</button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner" hidden>
+      <strong id="errorTitle">Нет данных от роутера</strong>
+      <span id="errorText"></span>
+    </div>
+
+    <div id="layoutEditorBar" class="layout-editor-bar" hidden>
+      <div>
+        <strong>Редактирование раскладки</strong>
+        <span>В группе: верх/низ создаёт новый ряд, левый/правый край меняет порядок. Название редактируется кнопкой ✎.</span>
+      </div>
+      <div class="layout-editor-actions">
+        <button id="resetLayoutButton" class="button ghost" type="button">Сбросить</button>
+        <button id="finishLayoutButton" class="button primary" type="button">Готово</button>
+      </div>
+    </div>
+
+    <main id="dashboardLayout" class="dashboard-layout" aria-label="Панели мониторинга">
+        <article class="layout-widget metric-card signal-card" data-layout-id="signal">
+          <div class="metric-head">
+            <span class="metric-label">LTE-сигнал</span>
+            <span id="networkPill" class="pill">—</span>
+          </div>
+          <div class="signal-content">
+            <div id="signalValue" class="metric-value">—</div>
+            <div class="signal-bars" id="signalBars" aria-label="Уровень сигнала">
+              <i></i><i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+          <div class="metric-foot">
+            <span id="signalPercent">Ожидание данных</span>
+            <span id="connectionState">—</span>
+          </div>
+        </article>
+
+        <article class="layout-widget metric-card download-card" data-layout-id="download">
+          <div class="metric-head">
+            <span class="metric-label">Текущая загрузка</span>
+            <span class="direction down">↓</span>
+          </div>
+          <div><span id="downloadValue" class="metric-value">—</span><span class="metric-unit"> Мбит/с</span></div>
+          <div class="metric-foot">
+            <span>Получено за сеанс</span>
+            <span id="downloadTotal">—</span>
+          </div>
+        </article>
+
+        <article class="layout-widget metric-card upload-card" data-layout-id="upload">
+          <div class="metric-head">
+            <span class="metric-label">Текущая отдача</span>
+            <span class="direction up">↑</span>
+          </div>
+          <div><span id="uploadValue" class="metric-value">—</span><span class="metric-unit"> Мбит/с</span></div>
+          <div class="metric-foot">
+            <span>Отправлено за сеанс</span>
+            <span id="uploadTotal">—</span>
+          </div>
+        </article>
+
+        <article class="layout-widget metric-card session-card" data-layout-id="session">
+          <div class="metric-head">
+            <span class="metric-label">LTE-сеанс</span>
+            <span id="roamingPill" class="pill neutral">Домашняя сеть</span>
+          </div>
+          <div id="sessionValue" class="metric-value session-value">—</div>
+          <div class="metric-foot">
+            <span id="wifiUsers">Устройства: —</span>
+            <span id="sessionHealth">Ожидание данных</span>
+          </div>
+        </article>
+
+        <article id="batteryCard" class="layout-widget metric-card battery-card unknown" data-layout-id="battery">
+          <div class="metric-head">
+            <span class="metric-label">Батарея роутера</span>
+            <span id="batteryStatusPill" class="pill neutral">—</span>
+          </div>
+          <div class="battery-content">
+            <div><span id="batteryPercentValue" class="metric-value">—</span><span class="metric-unit">%</span></div>
+            <div id="batteryGauge" class="battery-gauge" role="progressbar" aria-label="Заряд батареи роутера" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Нет данных">
+              <span class="battery-shell"><i id="batteryFill"></i></span>
+              <span class="battery-tip" aria-hidden="true"></span>
+            </div>
+          </div>
+          <div class="metric-foot">
+            <span id="batteryLevelText">Уровень: —/4</span>
+            <span id="batteryHint">Нет данных</span>
+          </div>
+        </article>
+
+        <article id="assessmentCard" class="layout-widget layout-half panel assessment good" data-layout-id="assessment">
+          <div class="panel-heading">
+            <div>
+              <div class="eyebrow">Автодиагностика</div>
+              <h2 id="assessmentTitle">Собираем данные…</h2>
+            </div>
+            <div class="assessment-orb" aria-hidden="true"><span></span></div>
+          </div>
+          <ul id="assessmentNotes" class="assessment-notes">
+            <li>Первое измерение обычно занимает несколько секунд.</li>
+          </ul>
+        </article>
+
+        <article class="layout-widget layout-half panel latency-overview" data-layout-id="latency-overview">
+          <div class="panel-heading compact">
+            <div>
+              <div class="eyebrow">Задержка</div>
+              <h2>Маршрут до интернета</h2>
+            </div>
+            <span id="latencySummary" class="latency-big">—</span>
+          </div>
+          <div class="route-line" aria-hidden="true">
+            <span class="route-node pc">ПК</span>
+            <span class="route-segment"><i></i></span>
+            <span class="route-node router">E5776</span>
+            <span class="route-segment wide"><i></i></span>
+            <span class="route-node internet">WAN</span>
+          </div>
+          <div class="latency-legend">
+            <span><i class="legend-dot local"></i>Локальный Wi‑Fi: <b id="localLatency">—</b></span>
+            <span><i class="legend-dot external"></i>Внешний TCP: <b id="externalLatency">—</b></span>
+          </div>
+        </article>
+
+        <article class="layout-widget layout-half panel chart-panel" data-layout-id="speed-chart">
+          <div class="panel-heading compact">
+            <div>
+              <div class="eyebrow">История</div>
+              <h2>Использование канала</h2>
+            </div>
+            <div class="chart-legend">
+              <span><i class="line-key down-key"></i>Загрузка</span>
+              <span><i class="line-key up-key"></i>Отдача</span>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="speedChart" aria-label="График текущей скорости"></canvas>
+            <div id="speedChartEmpty" class="chart-empty">Нужно минимум два измерения</div>
+            <div id="speedTooltip" class="chart-tooltip" hidden></div>
+          </div>
+        </article>
+
+        <article class="layout-widget layout-half panel chart-panel" data-layout-id="latency-chart">
+          <div class="panel-heading compact">
+            <div>
+              <div class="eyebrow">История</div>
+              <h2>Задержка и сигнал</h2>
+            </div>
+            <div class="chart-legend">
+              <span><i class="line-key ping-key"></i>TCP, мс</span>
+              <span><i class="line-key signal-key"></i>Сигнал, %</span>
+              <span><i class="line-key clip-key"></i>Пик вне шкалы</span>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="latencyChart" aria-label="График задержки и сигнала"></canvas>
+            <div id="latencyChartEmpty" class="chart-empty">Нужно минимум два измерения</div>
+            <div id="latencyTooltip" class="chart-tooltip" hidden></div>
+          </div>
+        </article>
+
+      <section class="layout-widget layout-route-group route-size-4 panel targets-panel" data-layout-id="targets">
+        <div class="panel-heading compact">
+          <div>
+            <div class="eyebrow">Проверка маршрутов</div>
+            <h2>ICMP + TCP без ложных тревог</h2>
+          </div>
+          <div class="small-note">TCP: порт 53 · роутер: порт 80</div>
+        </div>
+        <div id="targetGrid" class="target-grid"></div>
+      </section>
+
+      <section class="layout-widget layout-full panel history-panel" data-layout-id="history">
+        <div class="panel-heading compact">
+          <div>
+            <div class="eyebrow">Последние измерения</div>
+            <h2>Журнал состояния</h2>
+          </div>
+          <span id="sampleCount" class="small-note">0 записей</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Время</th>
+                <th>Сигнал</th>
+                <th>↓ Мбит/с</th>
+                <th>↑ Мбит/с</th>
+                <th>Роутер</th>
+                <th>Внешний TCP</th>
+                <th>Состояние</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody">
+              <tr><td colspan="7" class="empty-cell">Ожидание первого измерения…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>Работает только на этом ПК · данные никуда не отправляются</span>
+      <span id="lastUpdated">Ещё не обновлялось</span>
+    </footer>
+  </div>
+
+  <dialog id="settingsDialog" class="settings-dialog">
+    <form id="settingsForm" method="dialog">
+      <div class="dialog-head">
+        <div>
+          <div class="eyebrow">Параметры панели</div>
+          <h2>Настройки</h2>
+        </div>
+        <button id="closeSettings" class="button icon-button" type="button" aria-label="Закрыть">×</button>
+      </div>
+
+      <label class="field">
+        <span>Адрес роутера</span>
+        <input id="routerUrlInput" name="router_url" type="text" inputmode="url" placeholder="http://192.168.1.1" autocomplete="off">
+        <small>Адрес веб-интерфейса Huawei. Пароль панели не требуется.</small>
+      </label>
+
+      <div class="field-row">
+        <label class="field">
+          <span>Интервал обновления</span>
+          <select id="intervalInput" name="interval_ms">
+            <option value="1500">1,5 секунды</option>
+            <option value="2500">2,5 секунды</option>
+            <option value="5000">5 секунд</option>
+            <option value="10000">10 секунд</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Таймаут проверки</span>
+          <select id="timeoutInput" name="ping_timeout_ms">
+            <option value="700">0,7 секунды</option>
+            <option value="1100">1,1 секунды</option>
+            <option value="1800">1,8 секунды</option>
+            <option value="3000">3 секунды</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>Объём истории</span>
+        <select id="historyLimitInput" name="history_limit">
+          <option value="120">120 измерений</option>
+          <option value="360">360 измерений</option>
+          <option value="720">720 измерений</option>
+          <option value="1440">1440 измерений</option>
+        </select>
+      </label>
+
+      <div id="settingsError" class="form-error" hidden></div>
+      <div class="dialog-actions">
+        <button id="cancelSettings" class="button ghost" type="button">Отмена</button>
+        <button class="button primary" type="submit">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

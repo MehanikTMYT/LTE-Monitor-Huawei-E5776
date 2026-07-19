@@ -1,0 +1,88 @@
+name: Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-exe-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out sources
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          architecture: "x64"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Validate Python and JavaScript
+        shell: pwsh
+        run: |
+          python -m py_compile app.py
+          node --check web/app.js
+
+      - name: Install pinned PyInstaller
+        run: python -m pip install --disable-pip-version-check "pyinstaller==6.21.0"
+
+      - name: Build one-file application
+        run: python -m PyInstaller --clean --noconfirm lte_monitor.spec
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = Get-Item "dist/LTE-Monitor.exe" -ErrorAction Stop
+          if ($exe.Length -lt 1MB) { throw "Built executable is unexpectedly small" }
+          Get-FileHash $exe.FullName -Algorithm SHA256
+
+      - name: Upload executable
+        uses: actions/upload-artifact@v7
+        with:
+          name: LTE-Monitor-Windows-x64
+          path: dist/LTE-Monitor.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish tagged release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download executable
+        uses: actions/download-artifact@v8
+        with:
+          name: LTE-Monitor-Windows-x64
+          path: release
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/LTE-Monitor.exe --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release/LTE-Monitor.exe --generate-notes --title "LTE Monitor $GITHUB_REF_NAME"
+          fi
